@@ -19,7 +19,7 @@ import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import words as W
 
@@ -311,9 +311,70 @@ def home():
   <div id="qhint" class="hint">Just the first 3 letters of each word work too: <code>fru lad oys</code></div>
 </section>
 </div>
-<p class="muted center why">Why words? <a href="https://xkcd.com/936/" title="xkcd #936 “Password Strength”: humans remember words, not xK9fQ2rT">xkcd #936</a> ·
-Terminal: <code>curl -T file.txt {SITE}</code></p>
+<p class="muted center why">Why words? <a href="https://xkcd.com/936/" title="xkcd #936 “Password Strength”: humans remember words, not xK9fQ2rT">xkcd #936</a></p>
+<details class="cli muted">
+  <summary>Terminal: <code>curl -T file.txt {SITE}</code> <span class="more">show more</span></summary>
+  {cmds((f"echo hello | curl --data-binary @- {SITE}", "send text from a pipe"),
+         (f"curl {SITE}/fru-lad-oys", "receive: print it"),
+         (f"curl -OJ {SITE}/fru-lad-oys/dl", "receive: save as a file"),
+         (f'curl -T f.zip "{SITE}/f.zip?ttl=1h&burn=1"', "1 hour, burn after reading"),
+         (f"curl -X POST {SITE}/fru-lad-oys/delete", "delete"))}
+  <p class="center"><a href="/cli">show even more →</a></p>
+</details>
 """)
+
+
+def cmds(*rows):
+    """<pre> of shell commands with their # comments aligned; rows are (command, comment) in plain text."""
+    w = max(len(c) for c, _ in rows) + 3
+    return "<pre>" + "\n".join(E(c.ljust(w) + "# " + n if n else c) for c, n in rows) + "</pre>"
+
+
+def cli():
+    S = E(SITE)
+    return page("HorseBin from the terminal", f"""
+<section class="card prose">
+<h2>Send</h2>
+{cmds((f"curl -T notes.txt {SITE}", "a file (keeps its name)"),
+     (f"echo hello | curl --data-binary @- {SITE}", "text from a pipe"),
+     (f"some-command 2>&1 | curl --data-binary @- {SITE}", "a command's output"),
+     (f"curl -F file=@photo.jpg {SITE}", "form-style upload"),
+     (f"curl -F 'x=some text' {SITE}", "quick text, no pipe needed"))}
+<p>The reply is the link, the words, a sentence to help you remember them, and when it expires.</p>
+
+<h2>Options</h2>
+{cmds((f'curl -T f.txt "{SITE}/f.txt?ttl=1h"', "ttl: 1h, 1w (default), forever"),
+     (f'curl -T f.txt "{SITE}/f.txt?ttl=forever"', "forever pastes get a 4th word"),
+     (f'curl -T f.txt "{SITE}/f.txt?burn=1"', "gone after the first download"))}
+<p><code>hour</code>, <code>week</code> and <code>never</code> work as ttl values too. Up to {MAX_BYTES // 1024 // 1024} MB per paste.</p>
+
+<h2>Receive</h2>
+{cmds((f"curl {SITE}/fruit-ladder-oyster", "print to the terminal"),
+     (f"curl {SITE}/fru-lad-oys", "first 3 letters are enough, typos are fixed"),
+     (f"curl -OJ {SITE}/fru-lad-oys/dl", "save under the original file name"),
+     (f"curl -o out.bin {SITE}/fru-lad-oys", "save under a name you choose"),
+     (f"curl -s {SITE}/fru-lad-oys | sh", "run a script (only if you trust it!)"))}
+<p>No <code>-L</code> needed. Status codes: <code>200</code> found, <code>404</code> no such words,
+<code>410</code> expired or deleted, <code>429</code> too many wrong guesses (wait 10 minutes).</p>
+
+<h2>Delete</h2>
+<pre>curl -X POST {S}/fru-lad-oys/delete</pre>
+
+<h2>A one-word helper</h2>
+<p>Put this in your <code>~/.bashrc</code> or <code>~/.zshrc</code>:</p>
+<pre>hb() {{
+  if [ $# -eq 0 ]; then curl -s --data-binary @- {S}
+  elif [ -f "$1" ]; then curl -s -T "$1" {S}
+  else curl -s "{S}/$(echo "$*" | tr ' ' -)"; fi
+}}</pre>
+<p>Then:</p>
+{cmds(("hb notes.txt", "send a file"), ("dmesg | hb", "send a command's output"), ("hb fru lad oys", "receive"))}
+
+<h2>Other tools</h2>
+{cmds((f"wget -qO- {SITE}/fru-lad-oys", "wget: receive"),
+     (f"Invoke-RestMethod https://{SITE}/fru-lad-oys", "PowerShell: receive"),
+     (f"Invoke-RestMethod -Method Put -InFile notes.txt https://{SITE}/notes.txt", "PowerShell: send"))}
+</section>""")
 
 
 def about():
@@ -345,6 +406,7 @@ Want it gone right after it's read? Tick <i>burn after reading</i>.</p>
 echo hello | curl --data-binary @- {SITE}
 curl -T x.png "{SITE}/x.png?ttl=1h&amp;burn=1"
 curl {SITE}/fruit-ladder-oyster          # download (raw)</pre>
+<p><a href="/cli">Everything you can do from the terminal →</a></p>
 </section>""")
 
 
@@ -535,7 +597,8 @@ class Handler(BaseHTTPRequestHandler):
 
     @property
     def cli(self):
-        return bool(CLI_UA.match(self.headers.get("User-Agent", "")))
+        ua = self.headers.get("User-Agent", "")
+        return bool(CLI_UA.match(ua)) or "PowerShell/" in ua  # PowerShell's UA starts with Mozilla/
 
     def send(self, status, ctype, body, headers=None):
         self.send_response(status)
@@ -590,6 +653,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_page(home())
         if path == "/about":
             return self.send_page(about())
+        if path == "/cli":
+            return self.send_page(cli()) if not self.cli else self.text(200, usage())
         if path == "/terms":
             return self.send_page(terms())
         if path.startswith("/static/"):
@@ -627,7 +692,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         u = urlsplit(self.path)
-        name = os.path.basename(u.path.strip("/")) or None
+        name = os.path.basename(unquote(u.path).strip("/")) or None  # curl -T sends the name URL-encoded
         return self.new(parse_qs(u.query), filename=name)
 
     def send_page(self, t):
@@ -702,14 +767,14 @@ class Handler(BaseHTTPRequestHandler):
         mime = p["mime"] or ("text/plain; charset=utf-8" if name == "paste.txt" else "application/octet-stream")
         hdr = {"Content-Security-Policy": RAW_CSP}
         if suffix == "/dl":
-            hdr["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"
+            hdr["Content-Disposition"] = _disposition(name)
             ctype = "application/octet-stream"
         elif mime in INLINE_IMAGES:
             ctype = mime
         elif _decode(data, p) is not None:
             ctype = "text/plain; charset=utf-8"
         else:
-            hdr["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"
+            hdr["Content-Disposition"] = _disposition(name)
             ctype = "application/octet-stream"
         self.send(200, ctype, data, hdr)
 
@@ -782,6 +847,12 @@ class Handler(BaseHTTPRequestHandler):
         self.text(status, msg + "\n")
 
 
+def _disposition(name):
+    """attachment header with a plain ASCII filename (curl -J reads only this) plus the exact UTF-8 one (browsers)."""
+    plain = re.sub(r'[^A-Za-z0-9._ -]', "_", name) or "paste"
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
+
+
 def _utf8(b):
     try:
         b.decode("utf-8")
@@ -823,6 +894,10 @@ def usage():
   echo hello | curl --data-binary @- {SITE}  upload text
   curl -T x.png "{SITE}/x.png?ttl=1h&burn=1" ttl: 1h, 1w (default), forever (= 4 words); burn after reading
   curl {SITE}/fruit-ladder-oyster           download (first 3 letters of each word are enough)
+  curl -OJ {SITE}/fru-lad-oys/dl            download, saved under its original file name
+  curl -X POST {SITE}/fru-lad-oys/delete    delete
+
+  More, including a one-word shell helper: https://{SITE}/cli
 """
 
 

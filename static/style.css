@@ -115,3 +115,10 @@ img.preview { max-width: 100%; border-radius: 10px; border: 1px solid var(--line
 .why { margin-top: 28px; }
 .prose ul { padding-left: 1.2em; margin: 6px 0 10px; }
 .prose li { margin: 4px 0; }
+.cli { text-align: center; margin-top: 6px; }
+.cli summary { cursor: pointer; list-style: none; }
+.cli summary::-webkit-details-marker { display: none; }
+.cli .more { text-decoration: underline; margin-left: 6px; }
+.cli[open] .more { display: none; }
+.cli pre { text-align: left; max-width: 780px; margin: 10px auto 0; overflow-x: auto; white-space: pre; }
+.prose pre { overflow-x: auto; white-space: pre; }

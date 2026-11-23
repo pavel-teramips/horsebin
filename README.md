@@ -14,7 +14,10 @@ curl -T notes.txt staple.horse                 # upload, prints the words
 echo hi | curl --data-binary @- staple.horse
 curl -T x.png "staple.horse/x.png?ttl=1h&burn=1"
 curl staple.horse/fru-lad-oys                  # download
+curl -OJ staple.horse/fru-lad-oys/dl           # download, saved under its file name
 ```
+
+More, including a one-word shell helper: [staple.horse/cli](https://staple.horse/cli).
 
 ## How it works
 
