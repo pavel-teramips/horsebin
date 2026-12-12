@@ -272,22 +272,14 @@ def words_html(words, big=True):
     return f'<div class="words{" big" if big else ""}">{chips}</div>'
 
 
-def home():
+def duo(send="📤 Send", recv="📥 Receive", extra=""):
+    """The Send and Receive cards: on the home page, and under every paste so the next one is one step away."""
     ttl_opts = "".join(
         f'<option value="{k}"{" selected" if k == DEFAULT_TTL else ""}>{TTL_LABEL[k]}{" (4 words)" if words_for(k) == 4 else ""}</option>'
         for k in TTLS)
-    return page("HorseBin", f"""
-<section class="how">
-  <h1>Move stuff to another computer by remembering 3 words.</h1>
-  <ol class="steps">
-    <li><span class="n">1</span><span><b>Paste</b> text or drop a file below</span></li>
-    <li><span class="n">2</span><span>You get <b>3 words</b>, like <code>fruit ladder oyster</code></span></li>
-    <li><span class="n">3</span><span>On the other computer, open <b>{SITE}</b> and <b>type them</b></span></li>
-  </ol>
-</section>
-<div class="duo">
+    return f"""<div class="duo{extra}">
 <section class="card send">
-  <h2>📤 Send</h2>
+  <h2>{send}</h2>
   <form action="/new" method="post" enctype="multipart/form-data" id="newform">
     <textarea name="text" id="text" placeholder="Paste text here — or drop a file / Ctrl+V a screenshot anywhere on the page"></textarea>
     <div class="row">
@@ -303,7 +295,7 @@ def home():
   </form>
 </section>
 <section class="card recv">
-  <h2>📥 Receive</h2>
+  <h2>{recv}</h2>
   <form action="/go" method="get" class="go" autocomplete="off">
     <input name="q" id="q" placeholder="type the 3 words" spellcheck="false" autocapitalize="off">
     <button>Open</button>
@@ -311,6 +303,24 @@ def home():
   <div id="qhint" class="hint">Just the first 3 letters of each word work too: <code>fru lad oys</code></div>
 </section>
 </div>
+"""
+
+
+def again():
+    return duo("📤 Send another", "📥 Open another", " again")
+
+
+def home():
+    return page("HorseBin", f"""
+<section class="how">
+  <h1>Move stuff to another computer by remembering 3 words.</h1>
+  <ol class="steps">
+    <li><span class="n">1</span><span><b>Paste</b> text or drop a file below</span></li>
+    <li><span class="n">2</span><span>You get <b>3 words</b>, like <code>fruit ladder oyster</code></span></li>
+    <li><span class="n">3</span><span>On the other computer, open <b>{SITE}</b> and <b>type them</b></span></li>
+  </ol>
+</section>
+{duo()}
 <p class="muted center why">Why words? <a href="https://xkcd.com/936/" title="xkcd #936 “Password Strength”: humans remember words, not xK9fQ2rT">xkcd #936</a></p>
 <details class="cli muted">
   <summary>Terminal: <code>curl -T file.txt {SITE}</code> <span class="more">show more</span></summary>
@@ -491,7 +501,7 @@ def view_page(p, new=False):
   <form method="post" action="/{ph}/open"><button class="primary">🔥 Open it</button></form>
   {report}
 </section>"""
-        return page(" ".join(words), head + body)
+        return page(" ".join(words), head + body + again())
     content = ""
     blob = (BLOBS / p["blob"])
     text = _as_text(blob, p)
@@ -508,7 +518,7 @@ def view_page(p, new=False):
   {content}
   <div class="row"><a class="btn" href="/{ph}/dl">⬇ download</a><a class="btn" href="/{ph}/raw">raw</a>{report}</div>
 </section>"""
-    return page(" ".join(words), head + body)
+    return page(" ".join(words), head + body + again())
 
 
 def _as_text(blob, p):
@@ -544,8 +554,7 @@ def gone_page(p):
   <h2>This paste {what}.</h2>
   <p class="muted">{"Deleted" if p["deleted"] else "Expired"} {E(when)}.</p>
   <p>Once a paste is gone it can't be opened again, by anyone, and its words are never reused.</p>
-  <p><a href="/">make a new one</a></p>
-</section>""", 410)
+</section>""" + again(), 410)
 
 
 def demo_page():
@@ -555,8 +564,7 @@ def demo_page():
   {words_html(words, big=False)}
   <div class="meta">the demo paste · it never expires</div>
   <pre id="paste">{E(DEMO_TEXT)}</pre>
-  <div class="row"><a class="btn primary" href="/">Make your own</a></div>
-</section>""")
+</section>""" + duo("📤 Now send your own", "📥 Open another", " again"))
 
 
 def xkcd_page():
@@ -761,7 +769,7 @@ class Handler(BaseHTTPRequestHandler):
   <div class="meta">🔥 burned. This is the only time you'll see it.</div>
   <div class="row right"><button class="copy" data-copy="#paste">copy text</button></div>
   <pre id="paste">{E(text)}</pre>
-</section>"""))
+</section>""" + again()))
             suffix = "/dl"
         name = p["filename"] or ("paste.txt" if _decode(data, p) is not None else "paste.bin")
         mime = p["mime"] or ("text/plain; charset=utf-8" if name == "paste.txt" else "application/octet-stream")

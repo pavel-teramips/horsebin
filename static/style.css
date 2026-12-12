@@ -122,3 +122,4 @@ img.preview { max-width: 100%; border-radius: 10px; border: 1px solid var(--line
 .cli[open] .more { display: none; }
 .cli pre { text-align: left; max-width: 780px; margin: 10px auto 0; overflow-x: auto; white-space: pre; }
 .prose pre { overflow-x: auto; white-space: pre; }
+.duo.again { margin-top: 28px; padding-top: 4px; border-top: 1px dashed var(--line); }
