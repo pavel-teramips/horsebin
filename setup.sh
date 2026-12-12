@@ -66,8 +66,8 @@ $DOMAINS {
     log {
         output file /var/log/caddy/horsebin.log {
             mode 0644
-            roll_size 10mb
-            roll_keep 5
+            roll_size 50mb
+            roll_keep 10
         }
     }
 }
