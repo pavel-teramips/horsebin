@@ -486,19 +486,21 @@ def view_page(p, new=False):
     head = ""
     if new:
         head = f"""
-<section class="card made{" has-qr" if segno else ""}">
- <div class="made-main">
+<section class="card made">
   <div class="muted">Your words:</div>
   {words_html(words)}
-  <p class="mnemonic">{E(W.mnemonic(words))}</p>
-  <div class="row center">
-    <code class="url" id="url">{E(url)}</code>
-    <button class="copy" data-copy="#url">copy link</button>
-    <button class="share" data-share="{E(url)}" data-words="{E(" ".join(words))}" hidden>share…</button>
+  <div class="made-bottom">
+   <div class="made-info">
+    <p class="mnemonic">{E(W.mnemonic(words))}</p>
+    <div class="row center">
+      <code class="url" id="url">{E(url)}</code>
+      <button class="copy" data-copy="#url">copy link</button>
+      <button class="share" data-share="{E(url)}" data-words="{E(" ".join(words))}" hidden>share…</button>
+    </div>
+    <p class="muted">{W.BITS_PER_WORD * len(words):.0f} bits of entropy. {"Plenty for " + E(fmt_dur(p['expires'] - p['created'])) if p['expires'] else "Forever is a long time, so you got a fourth word"}, Randall.</p>
+   </div>
+   {qr_figure(url)}
   </div>
-  <p class="muted">{W.BITS_PER_WORD * len(words):.0f} bits of entropy. {"Plenty for " + E(fmt_dur(p['expires'] - p['created'])) if p['expires'] else "Forever is a long time, so you got a fourth word"}, Randall.</p>
- </div>
- {qr_figure(url)}
 </section>"""
     life = (f'gone in <span class="left" data-expires="{p["expires"]:.0f}">{fmt_left(p["expires"])}</span>'
             if p["expires"] else "never expires")

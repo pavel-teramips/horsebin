@@ -124,9 +124,11 @@ img.preview { max-width: 100%; border-radius: 10px; border: 1px solid var(--line
 .prose pre { overflow-x: auto; white-space: pre; }
 .duo.again { margin-top: 28px; padding-top: 4px; border-top: 1px dashed var(--line); }
 [hidden] { display: none !important; }
-.made.has-qr { display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: center; }
+.made-bottom { display: flex; align-items: center; gap: 20px; }
+.made-info { flex: 1; min-width: 0; }
+.made-bottom:has(.qr)::before { content: ""; flex: none; width: 92px; }  /* keeps the link centered under the words */
 .qr { margin: 0; width: 92px; opacity: 0.85; transition: opacity .15s; }
 .qr:hover { opacity: 1; }
 .qr svg { display: block; width: 92px; height: 92px; border-radius: 10px; border: 1px solid var(--line); shape-rendering: crispEdges; }
 .qr figcaption { color: var(--muted); font-size: 0.75rem; margin-top: 4px; text-align: center; }
-@media (max-width: 760px) { .made.has-qr { display: block; } .made .qr { display: none; } }
+@media (max-width: 760px) { .made .qr, .made-bottom::before { display: none; } }
