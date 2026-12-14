@@ -476,8 +476,8 @@ liable for anything that results.</p>
 def qr_figure(url):
     if not segno:
         return ""
-    svg = segno.make(url, error="m", micro=False).svg_inline(border=3, dark="#000", light="#fff", omitsize=True)
-    return f'<figure class="qr">{svg}<figcaption>Scan with a phone to open it there</figcaption></figure>'
+    svg = segno.make(url, error="m", micro=False).svg_inline(border=2, dark="#4a2a14", light="#fffdf8", omitsize=True)
+    return f'<figure class="qr" title="Scan with your phone to open it there">{svg}<figcaption>📱 scan me</figcaption></figure>'
 
 
 def view_page(p, new=False):
@@ -486,7 +486,8 @@ def view_page(p, new=False):
     head = ""
     if new:
         head = f"""
-<section class="card made">
+<section class="card made{" has-qr" if segno else ""}">
+ <div class="made-main">
   <div class="muted">Your words:</div>
   {words_html(words)}
   <p class="mnemonic">{E(W.mnemonic(words))}</p>
@@ -495,8 +496,9 @@ def view_page(p, new=False):
     <button class="copy" data-copy="#url">copy link</button>
     <button class="share" data-share="{E(url)}" data-words="{E(" ".join(words))}" hidden>share…</button>
   </div>
-  {qr_figure(url)}
   <p class="muted">{W.BITS_PER_WORD * len(words):.0f} bits of entropy. {"Plenty for " + E(fmt_dur(p['expires'] - p['created'])) if p['expires'] else "Forever is a long time, so you got a fourth word"}, Randall.</p>
+ </div>
+ {qr_figure(url)}
 </section>"""
     life = (f'gone in <span class="left" data-expires="{p["expires"]:.0f}">{fmt_left(p["expires"])}</span>'
             if p["expires"] else "never expires")
