@@ -90,6 +90,14 @@
     q.addEventListener("input", render);
   }
 
+  // ---- phones: share the link straight into WhatsApp, Slack, ...
+  const share = $(".share");
+  if (share && navigator.share) {
+    share.hidden = false;
+    share.addEventListener("click", () =>
+      navigator.share({ title: share.dataset.words, text: share.dataset.words, url: share.dataset.share }).catch(() => {}));
+  }
+
   // ---- nothing focused: typing letters goes to Receive, pasting text goes to Send
   addEventListener("keydown", e => {
     const a = document.activeElement;

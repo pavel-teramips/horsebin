@@ -123,3 +123,7 @@ img.preview { max-width: 100%; border-radius: 10px; border: 1px solid var(--line
 .cli pre { text-align: left; max-width: 780px; margin: 10px auto 0; overflow-x: auto; white-space: pre; }
 .prose pre { overflow-x: auto; white-space: pre; }
 .duo.again { margin-top: 28px; padding-top: 4px; border-top: 1px dashed var(--line); }
+[hidden] { display: none !important; }
+.qr { margin: 14px auto 4px; width: 132px; }
+.qr svg { display: block; width: 132px; height: 132px; border-radius: 8px; shape-rendering: crispEdges; }
+.qr figcaption { color: var(--muted); font-size: 0.8rem; margin-top: 6px; line-height: 1.3; }

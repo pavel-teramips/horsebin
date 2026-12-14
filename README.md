@@ -37,7 +37,8 @@ More, including a one-word shell helper: [staple.horse/cli](https://staple.horse
 
 ## Run it
 
-Python 3 standard library only, no dependencies. SQLite for metadata, files on disk for content.
+Python 3 standard library, SQLite for metadata, files on disk for content. Optional: `segno`
+(`apt install python3-segno` or `pip install segno`) adds a QR code of the link to the "your words" page.
 
 ```
 HORSEBIN_DIR=/tmp/hb HORSEBIN_PORT=3059 python3 server.py    # http://127.0.0.1:3059

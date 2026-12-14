@@ -23,6 +23,11 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import words as W
 
+try:
+    import segno  # optional (apt install python3-segno): QR code of the link on the "your words" page
+except ImportError:
+    segno = None
+
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("HORSEBIN_DIR", str(Path.home() / "horsebin")))
 HOST = os.environ.get("HORSEBIN_HOST", "127.0.0.1")
@@ -468,6 +473,13 @@ liable for anything that results.</p>
 </section>""")
 
 
+def qr_figure(url):
+    if not segno:
+        return ""
+    svg = segno.make(url, error="m", micro=False).svg_inline(border=3, dark="#000", light="#fff", omitsize=True)
+    return f'<figure class="qr">{svg}<figcaption>Scan with a phone to open it there</figcaption></figure>'
+
+
 def view_page(p, new=False):
     words = p["phrase"].split("-")
     url = f"https://{SITE}/{p['phrase']}"
@@ -481,7 +493,9 @@ def view_page(p, new=False):
   <div class="row center">
     <code class="url" id="url">{E(url)}</code>
     <button class="copy" data-copy="#url">copy link</button>
+    <button class="share" data-share="{E(url)}" data-words="{E(" ".join(words))}" hidden>share…</button>
   </div>
+  {qr_figure(url)}
   <p class="muted">{W.BITS_PER_WORD * len(words):.0f} bits of entropy. {"Plenty for " + E(fmt_dur(p['expires'] - p['created'])) if p['expires'] else "Forever is a long time, so you got a fourth word"}, Randall.</p>
 </section>"""
     life = (f'gone in <span class="left" data-expires="{p["expires"]:.0f}">{fmt_left(p["expires"])}</span>'
