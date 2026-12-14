@@ -482,7 +482,7 @@ def qr_figure(url):
 
 def view_page(p, new=False):
     words = p["phrase"].split("-")
-    url = f"https://{SITE}/{p['phrase']}"
+    url = f"https://{SITE}/{'-'.join(w[:3] for w in words)}"  # first 3 letters are enough: shorter link, smaller QR
     head = ""
     if new:
         head = f"""
