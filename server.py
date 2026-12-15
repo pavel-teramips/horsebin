@@ -5,6 +5,7 @@ to another computer. https://xkcd.com/936/
 Stdlib only. Listens on HORSEBIN_HOST:HORSEBIN_PORT behind Caddy.
 Data: HORSEBIN_DIR/horsebin.db (metadata) + HORSEBIN_DIR/blobs/<id> (content).
 """
+import base64
 import email.parser
 import email.policy
 import html
@@ -83,10 +84,12 @@ if "deleted" not in [r[1] for r in DB.execute("PRAGMA table_info(paste)")]:  # v
                      "DROP TABLE paste_v1; COMMIT;")
 if "purged" not in [r[1] for r in DB.execute("PRAGMA table_info(paste)")]:  # v2 -> v3
     DB.execute("ALTER TABLE paste ADD COLUMN purged REAL")  # expired content removed by compaction
+if "note" not in [r[1] for r in DB.execute("PRAGMA table_info(paste)")]:  # v3 -> v4
+    DB.execute("ALTER TABLE paste ADD COLUMN note TEXT")  # text typed alongside an attached file
 DB.execute("CREATE INDEX IF NOT EXISTS paste_ip ON paste(ip)")
 LOCK = threading.Lock()
 LIVE = "deleted IS NULL AND (expires IS NULL OR expires > ?)"
-KEYS = ("phrase", "blob", "filename", "mime", "size", "created", "expires", "burn", "views", "deleted")
+KEYS = ("phrase", "blob", "filename", "mime", "size", "created", "expires", "burn", "views", "deleted", "note")
 
 
 def q(sql, *args):
@@ -112,7 +115,7 @@ def get(phrase):
 def delete(phrase):
     """Destroy the content now (burn / delete / abuse). The row stays as a tombstone so the
     phrase is never handed out again."""
-    rows = q("UPDATE paste SET deleted=? WHERE phrase=? AND deleted IS NULL RETURNING blob", time.time(), phrase)
+    rows = q("UPDATE paste SET deleted=?, note=NULL WHERE phrase=? AND deleted IS NULL RETURNING blob", time.time(), phrase)
     for (b,) in rows:
         (BLOBS / b).unlink(missing_ok=True)
     return bool(rows)
@@ -127,7 +130,7 @@ DEMO_TEXT = (f"🐴 It works!\n\nThese were the example words. Yours will be dif
              f"paste something on {SITE}, get 3 words, type them on the other computer.\n")
 
 
-def create(data, filename, mime, ttl_key, burn, ip):
+def create(data, filename, mime, ttl_key, burn, ip, note=None):
     ttl = TTLS[ttl_key]
     n = words_for(ttl_key)
     blob = secrets.token_hex(16)
@@ -138,9 +141,9 @@ def create(data, filename, mime, ttl_key, burn, ip):
         if phrase == DEMO:
             continue
         try:
-            q("INSERT INTO paste (phrase, blob, filename, mime, size, created, expires, burn, ip) "
-              "VALUES (?,?,?,?,?,?,?,?,?)", phrase, blob, filename, mime, len(data), now,
-              None if ttl is None else now + ttl, int(burn), ip)
+            q("INSERT INTO paste (phrase, blob, filename, mime, size, created, expires, burn, ip, note) "
+              "VALUES (?,?,?,?,?,?,?,?,?,?)", phrase, blob, filename, mime, len(data), now,
+              None if ttl is None else now + ttl, int(burn), ip, note)
             return phrase
         except sqlite3.IntegrityError:
             pass  # phrase used before (live, expired or deleted) — never reuse, draw again
@@ -176,7 +179,7 @@ def compact(incoming=0):
         before = total_bytes()
         if before + incoming < COMPACT_AT:
             return 0
-        rows = q("UPDATE paste SET purged=? WHERE purged IS NULL AND deleted IS NULL "
+        rows = q("UPDATE paste SET purged=?, note=NULL WHERE purged IS NULL AND deleted IS NULL "
                  "AND expires IS NOT NULL AND expires <= ? RETURNING blob, size", time.time(), time.time())
         for b, _ in rows:
             (BLOBS / b).unlink(missing_ok=True)
@@ -533,10 +536,18 @@ def view_page(p, new=False):
 <section class="card">
   {"" if new else words_html(words, big=False)}
   {meta}
+  {note_html(p)}
   {content}
   <div class="row"><a class="btn" href="/{ph}/dl">⬇ download</a><a class="btn" href="/{ph}/raw">raw</a>{report}</div>
 </section>"""
     return page(" ".join(words), head + body + again())
+
+
+def note_html(p):
+    if not p.get("note"):
+        return ""
+    return (f'<div class="row right"><button class="copy" data-copy="#note">copy note</button></div>'
+            f'<pre id="note" class="note">{E(p["note"])}</pre>')
 
 
 def _as_text(blob, p):
@@ -788,6 +799,19 @@ class Handler(BaseHTTPRequestHandler):
   <div class="row right"><button class="copy" data-copy="#paste">copy text</button></div>
   <pre id="paste">{E(text)}</pre>
 </section>""" + again()))
+            if p["note"]:  # file + note: show the note once, hand over the file from memory (blob is gone)
+                words = p["phrase"].split("-")
+                name = p["filename"] or "paste.bin"
+                durl = f"data:{p['mime'] or 'application/octet-stream'};base64,{base64.b64encode(data).decode()}"
+                img = f'<img class="preview" src="{durl}" alt="">' if p["mime"] in INLINE_IMAGES else ""
+                return self.send_page(page(" ".join(words), f"""
+<section class="card">
+  {words_html(words, big=False)}
+  <div class="meta">🔥 burned. This is the only time you'll see it. · {fmt_size(p["size"])} · {E(name)}</div>
+  {note_html(p)}
+  {img}
+  <div class="row"><a class="btn" href="{durl}" download="{E(name)}">⬇ download</a></div>
+</section>""" + again()))
             suffix = "/dl"
         name = p["filename"] or ("paste.txt" if _decode(data, p) is not None else "paste.bin")
         mime = p["mime"] or ("text/plain; charset=utf-8" if name == "paste.txt" else "application/octet-stream")
@@ -816,7 +840,7 @@ class Handler(BaseHTTPRequestHandler):
         ctype = self.headers.get("Content-Type", "")
         ttl = (qs.get("ttl") or [DEFAULT_TTL])[0]
         burn = (qs.get("burn") or [""])[0] in ("1", "true", "yes", "on")
-        mime = None
+        mime = note = None
         if ctype.startswith("multipart/form-data"):
             fields = parse_multipart(ctype, body)
             ttl = fields.get("ttl", (None, ttl.encode()))[1].decode(errors="replace") or ttl
@@ -826,7 +850,10 @@ class Handler(BaseHTTPRequestHandler):
                 if fn is not None and val:  # first non-empty file field wins (curl -F f=@x, or the form's file)
                     fname, data = fn, val
                     break
-            if not data:
+            if data:  # a file AND typed text: keep the text as a note shown with the file
+                t = fields.get("text", (None, b""))[1].decode(errors="replace").replace("\r\n", "\n")
+                note = t if t.strip() else None
+            else:
                 data = fields.get("text", (None, b""))[1]
                 if not data:  # curl -F 'x=some text'
                     data = next((v for k, (fn, v) in fields.items() if k not in ("ttl", "burn") and v), b"")
@@ -857,8 +884,8 @@ class Handler(BaseHTTPRequestHandler):
             filename = re.sub(r"[\x00-\x1f/\\]", "_", filename)[:200]
             mime = mimetypes.guess_type(filename)[0]
         hit("new", ip)
-        phrase = create(data, filename, mime, ttl, burn, ip)
-        print(f"new {phrase} {len(data)}B ttl={ttl} burn={int(burn)} file={filename!r} ip={ip}", flush=True)
+        phrase = create(data, filename, mime, ttl, burn, ip, note)
+        print(f"new {phrase} {len(data)}B ttl={ttl} burn={int(burn)} file={filename!r}{f" note={len(note)}c" if note else ""} ip={ip}", flush=True)
         words = phrase.split("-")
         if self.cli or not from_form:
             return self.text(200,
