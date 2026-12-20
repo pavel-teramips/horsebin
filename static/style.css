@@ -60,6 +60,7 @@ label.chk { display: flex; gap: 6px; align-items: center; }
 label.file input { display: none; }
 label.file span { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 label.file span:hover { border-color: var(--accent); }
+label.file.err span { border-color: #b3261e; color: #b3261e; border-style: solid; white-space: normal; max-width: none; }
 body.dragging main::after {
   content: "drop it 🐴"; position: fixed; inset: 0; display: grid; place-items: center; font-size: 2rem; font-weight: 700;
   background: color-mix(in srgb, var(--bg) 85%, transparent); border: 4px dashed var(--accent); pointer-events: none;

@@ -118,8 +118,15 @@
       if (!fl || !fl.length) return;
       const dt = new DataTransfer(); dt.items.add(fl[0]); file.files = dt.files; showName();
     };
+    const max = +$("#newform").dataset.max || Infinity, mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
     const showName = () => {
       const f = file.files[0];
+      fname.parentElement.classList.toggle("err", !!f && f.size > max);
+      if (f && f.size > max) {  // refuse right here: a browser would upload it all before hearing "too big"
+        file.value = "";
+        fname.textContent = `🚫 too big: ${mb(f.size)} MB (max ${mb(max)} MB)`;
+        return;
+      }
       fname.textContent = f ? `📎 ${f.name} (${(f.size / 1024).toFixed(0)} KB) ✕` : "📎 attach a file";
     };
     file.addEventListener("change", showName);
@@ -148,6 +155,11 @@
     text.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#newform").requestSubmit(); });
     // Empty submit: say so right here instead of navigating to an error page
     $("#newform").addEventListener("submit", e => {
+      if (new Blob([text.value]).size > max) {
+        e.preventDefault();
+        text.setCustomValidity(`That's ${mb(new Blob([text.value]).size)} MB of text, max is ${mb(max)} MB.`);
+        text.reportValidity(); return;
+      }
       if (!text.value.trim() && !file.files.length) {
         e.preventDefault();
         text.setCustomValidity("Paste some text here first, or attach a file.");

@@ -288,7 +288,7 @@ def duo(send="📤 Send", recv="📥 Receive", extra=""):
     return f"""<div class="duo{extra}">
 <section class="card send">
   <h2>{send}</h2>
-  <form action="/new" method="post" enctype="multipart/form-data" id="newform">
+  <form action="/new" method="post" enctype="multipart/form-data" id="newform" data-max="{MAX_BYTES}">
     <textarea name="text" id="text" placeholder="Paste text here — or drop a file / Ctrl+V a screenshot anywhere on the page"></textarea>
     <div class="row">
       <button class="primary">Get my 3 words</button>
